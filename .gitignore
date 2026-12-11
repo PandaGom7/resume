@@ -1,0 +1,40 @@
+### 1. 보안 및 환경 변수 (절대 커밋 금지) ###
+.env
+.env.*
+!.env.example
+application-secret.yml
+application-prod.yml
+*.pem
+*.ppk
+credentials.json
+
+### 2. Java / Spring Boot / Gradle ###
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+.idea/
+*.iml
+out/
+
+### 3. Python / FastAPI / AI 모델 캐시 ###
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+# Hugging Face 임베딩 모델 다운로드 캐시 (수백 MB~수 GB 용량 방지)
+.cache/
+huggingface_cache/
+models/
+*.pt
+*.bin
+*.safetensors
+
+### 4. React / Node.js ###
+node_modules/
+dist/
+.vite/
+npm-debug.log*
+
+### 5. OS 및 에디터 ###
+.DS_Store
+Thumbs.db
