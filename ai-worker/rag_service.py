@@ -9,7 +9,10 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_openai import ChatOpenAI
 from langchain_postgres import PGVector
-from langchain_text_splitters import RecursiveCharacterTextSplitter
+from langchain_text_splitters import (
+    MarkdownHeaderTextSplitter,
+    RecursiveCharacterTextSplitter,
+)
 from pypdf import PdfReader
 
 from config import get_settings
@@ -77,23 +80,94 @@ def extract_text_from_bytes(file_bytes: bytes, file_type: str) -> str:
     return file_bytes.decode("utf-8", errors="ignore").strip()
 
 
-def chunk_and_index(document_id: int, text: str) -> int:
-    """텍스트를 청킹한 뒤 document_id 메타데이터와 함께 pgvector에 저장합니다."""
-    splitter = RecursiveCharacterTextSplitter(
-        chunk_size=800,
-        chunk_overlap=150,
-    )
-    chunks = splitter.split_text(text)
-    if not chunks:
-        return 0
+def split_text_by_structure(document_id: int, text: str, file_type: str = "PDF") -> list[Document]:
+    """문서 형식(Markdown / PDF)에 맞춰 의미 단위(헤더·불릿·한국어 문장 경계)로 청킹합니다."""
+    normalized = file_type.upper()
 
-    docs = [
+    if normalized in ("MARKDOWN", "MD"):
+        # 1차: Markdown 헤더(#, ##, ###) 기준 섹션 분할 (헤더 텍스트도 청크에 유지)
+        header_splitter = MarkdownHeaderTextSplitter(
+            headers_to_split_on=[
+                ("#", "h1"),
+                ("##", "h2"),
+                ("###", "h3"),
+            ],
+            strip_headers=False,
+        )
+        section_docs = header_splitter.split_text(text)
+
+        # 2차: 긴 섹션만 코드 블록·문단·불릿·한국어 문장 경계 우선으로 추가 분할
+        md_splitter = RecursiveCharacterTextSplitter(
+            chunk_size=600,
+            chunk_overlap=100,
+            separators=[
+                "\n```\n",
+                "\n\n",
+                "\n- ",
+                "\n* ",
+                "\n",
+                "다. ",
+                "요. ",
+                ". ",
+                "? ",
+                "! ",
+                " ",
+                "",
+            ],
+        )
+        split_docs = md_splitter.split_documents(section_docs)
+        for idx, doc in enumerate(split_docs):
+            doc.metadata.update(
+                {
+                    "document_id": document_id,
+                    "chunk_index": idx,
+                    "file_type": normalized,
+                }
+            )
+        return split_docs
+
+    # PDF / TXT: 과도한 공백 줄 정리 후 이력서 섹션·불릿·한국어 문장 끝 우선순위로 분할
+    cleaned = re.sub(r"\n{4,}", "\n\n\n", text)
+    pdf_splitter = RecursiveCharacterTextSplitter(
+        chunk_size=550,
+        chunk_overlap=100,
+        separators=[
+            "\n\n\n",
+            "\n\n",
+            "\n• ",
+            "\n- ",
+            "\n▪ ",
+            "\n● ",
+            "\n",
+            "다. ",
+            "요. ",
+            ". ",
+            "? ",
+            "! ",
+            " ",
+            "",
+        ],
+    )
+    chunks = pdf_splitter.split_text(cleaned)
+    return [
         Document(
             page_content=chunk,
-            metadata={"document_id": document_id, "chunk_index": idx},
+            metadata={
+                "document_id": document_id,
+                "chunk_index": idx,
+                "file_type": normalized,
+            },
         )
         for idx, chunk in enumerate(chunks)
     ]
+
+
+def chunk_and_index(document_id: int, text: str, file_type: str = "PDF") -> int:
+    """구조 기반으로 청킹한 뒤 document_id 메타데이터와 함께 pgvector에 저장합니다."""
+    docs = split_text_by_structure(document_id=document_id, text=text, file_type=file_type)
+    if not docs:
+        return 0
+
     vector_store = get_vector_store()
     vector_store.add_documents(docs)
     return len(docs)

@@ -35,7 +35,7 @@ def process_document(request: ProcessDocumentRequest):
         if not text:
             raise HTTPException(status_code=400, detail="문서에서 추출된 텍스트가 없습니다.")
 
-        chunks_count = chunk_and_index(request.document_id, text)
+        chunks_count = chunk_and_index(request.document_id, text, request.file_type)
         questions = generate_interview_questions(text)
         return ProcessDocumentResponse(
             document_id=request.document_id,
@@ -69,7 +69,7 @@ async def process_document_upload(
         if not text:
             raise HTTPException(status_code=400, detail="파일에서 추출된 텍스트가 없습니다.")
 
-        chunks_count = chunk_and_index(document_id, text)
+        chunks_count = chunk_and_index(document_id, text, file_type)
         questions = [] if skip_questions else generate_interview_questions(text)
         return ProcessDocumentResponse(
             document_id=document_id,
