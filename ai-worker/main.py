@@ -1,6 +1,24 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 
-app = FastAPI(title="Dev-Doc Q&A AI Worker", version="0.1.0")
+from rag_service import (
+    answer_question_rag,
+    chunk_and_index,
+    download_from_s3,
+    extract_text_from_bytes,
+    generate_interview_questions,
+)
+from schemas import (
+    ChatRequest,
+    ChatResponse,
+    ProcessDocumentRequest,
+    ProcessDocumentResponse,
+)
+
+app = FastAPI(
+    title="Dev-Doc Q&A AI Worker",
+    description="이력서·기술 문서 벡터 임베딩, 면접 예상 질문 5개 생성 및 RAG Q&A API",
+    version="0.2.0",
+)
 
 
 @app.get("/health")
@@ -8,5 +26,70 @@ def health_check():
     return {"status": "ok"}
 
 
-# TODO: POST /api/v1/documents/process (S3 download -> chunking -> pgvector -> Exaone 2.5 questions)
-# TODO: POST /api/v1/chat (pgvector Top-K=3 search -> Exaone 2.5 RAG answer)
+@app.post("/api/v1/documents/process", response_model=ProcessDocumentResponse)
+def process_document(request: ProcessDocumentRequest):
+    """[운영/Spring 연동용] S3에서 문서를 내려받아 pgvector 적재 후 면접 질문 5개를 반환합니다."""
+    try:
+        file_bytes = download_from_s3(request.s3_key)
+        text = extract_text_from_bytes(file_bytes, request.file_type)
+        if not text:
+            raise HTTPException(status_code=400, detail="문서에서 추출된 텍스트가 없습니다.")
+
+        chunks_count = chunk_and_index(request.document_id, text)
+        questions = generate_interview_questions(text)
+        return ProcessDocumentResponse(
+            document_id=request.document_id,
+            chunks_count=chunks_count,
+            questions=questions,
+        )
+    except HTTPException:
+        raise
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"문서 처리 중 오류가 발생했습니다: {e}")
+
+
+@app.post("/api/v1/documents/process-upload", response_model=ProcessDocumentResponse)
+async def process_document_upload(
+    document_id: int = Form(..., description="테스트용 임의 document_id (예: 1)"),
+    skip_questions: bool = Form(
+        default=False,
+        description="EXAONE_API_KEY 없이 임베딩/pgvector 저장만 먼저 테스트하려면 true",
+    ),
+    file: UploadFile = File(..., description="PDF 또는 Markdown(.md) 파일"),
+):
+    """[2단계 Swagger 단독 검증용] S3 없이 파일을 메모리에서 바로 읽어 임베딩 및 질문 생성을 테스트합니다."""
+    try:
+        file_bytes = await file.read()
+        filename = (file.filename or "").lower()
+        file_type = "PDF" if filename.endswith(".pdf") else "MARKDOWN"
+
+        text = extract_text_from_bytes(file_bytes, file_type)
+        if not text:
+            raise HTTPException(status_code=400, detail="파일에서 추출된 텍스트가 없습니다.")
+
+        chunks_count = chunk_and_index(document_id, text)
+        questions = [] if skip_questions else generate_interview_questions(text)
+        return ProcessDocumentResponse(
+            document_id=document_id,
+            chunks_count=chunks_count,
+            questions=questions,
+        )
+    except HTTPException:
+        raise
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"문서 처리 중 오류가 발생했습니다: {e}")
+
+
+@app.post("/api/v1/chat", response_model=ChatResponse)
+def chat_with_document(request: ChatRequest):
+    """[RAG 질의응답] document_id 기준 pgvector Top-K=3 검색 후 K-엑사원 2.5 답변을 반환합니다."""
+    try:
+        return answer_question_rag(request.document_id, request.question)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"RAG 질의응답 중 오류가 발생했습니다: {e}")
