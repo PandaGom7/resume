@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 
 from rag_service import (
@@ -6,6 +7,7 @@ from rag_service import (
     download_from_s3,
     extract_text_from_bytes,
     generate_interview_questions,
+    get_embeddings,
 )
 from schemas import (
     ChatRequest,
@@ -14,10 +16,19 @@ from schemas import (
     ProcessDocumentResponse,
 )
 
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # 컨테이너 기동 시 임베딩 모델을 미리 메모리에 로드해 첫 요청 타임아웃 방지
+    get_embeddings()
+    yield
+
+
 app = FastAPI(
     title="Dev-Doc Q&A AI Worker",
     description="이력서·기술 문서 벡터 임베딩, 면접 예상 질문 5개 생성 및 RAG Q&A API",
     version="0.2.0",
+    lifespan=lifespan,
 )
 
 
