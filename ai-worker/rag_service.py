@@ -1,5 +1,6 @@
 import io
 import json
+import logging
 import re
 from functools import lru_cache
 
@@ -17,6 +18,9 @@ from pypdf import PdfReader
 
 from config import get_settings
 from schemas import ChatResponse, InterviewQuestionItem
+
+logger = logging.getLogger("ai-worker")
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 
 
 @lru_cache
@@ -51,6 +55,8 @@ def get_llm() -> ChatOpenAI:
         api_key=settings.EXAONE_API_KEY,
         model=settings.EXAONE_MODEL,
         temperature=0.3,
+        timeout=300,
+        max_retries=0,
     )
 
 
@@ -60,6 +66,7 @@ def download_from_s3(s3_key: str) -> bytes:
     if not settings.AWS_S3_BUCKET or settings.AWS_S3_BUCKET == "your-s3-bucket-name":
         raise ValueError("AWS_S3_BUCKET이 .env에 설정되어 있지 않습니다.")
 
+    logger.info("[S3] 파일 다운로드 시작: bucket=%s, key=%s", settings.AWS_S3_BUCKET, s3_key)
     s3_client = boto3.client(
         "s3",
         region_name=settings.AWS_REGION,
@@ -67,7 +74,9 @@ def download_from_s3(s3_key: str) -> bytes:
         aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY or None,
     )
     response = s3_client.get_object(Bucket=settings.AWS_S3_BUCKET, Key=s3_key)
-    return response["Body"].read()
+    data = response["Body"].read()
+    logger.info("[S3] 파일 다운로드 완료: %d bytes", len(data))
+    return data
 
 
 def extract_text_from_bytes(file_bytes: bytes, file_type: str) -> str:
@@ -168,8 +177,10 @@ def chunk_and_index(document_id: int, text: str, file_type: str = "PDF") -> int:
     if not docs:
         return 0
 
+    logger.info("[PGVector] 임베딩 및 벡터 저장 시작: document_id=%d, chunks=%d", document_id, len(docs))
     vector_store = get_vector_store()
     vector_store.add_documents(docs)
+    logger.info("[PGVector] 벡터 저장 완료: document_id=%d", document_id)
     return len(docs)
 
 
@@ -188,7 +199,9 @@ def generate_interview_questions(text: str) -> list[InterviewQuestionItem]:
     )
     user_prompt = f"다음 문서를 기반으로 면접 예상 질문 5개를 생성해 주세요:\n\n{excerpt}"
 
+    logger.info("[LLM] K-엑사원 2.5 면접 예상 질문 5개 생성 요청 시작")
     response = llm.invoke([SystemMessage(content=system_prompt), HumanMessage(content=user_prompt)])
+    logger.info("[LLM] K-엑사원 2.5 면접 예상 질문 응답 수신 완료")
     raw_content = str(response.content).strip()
 
     # 코드 블록(```json ... ```)이 포함된 경우 제거
@@ -207,12 +220,14 @@ def generate_interview_questions(text: str) -> list[InterviewQuestionItem]:
 
 def answer_question_rag(document_id: int, question: str) -> ChatResponse:
     """pgvector에서 document_id 기준 Top-K=3 유사 청크를 검색해 문서 근거 기반 답변을 생성합니다."""
+    logger.info("[RAG] 유사도 검색 시작: document_id=%d", document_id)
     vector_store = get_vector_store()
     docs = vector_store.similarity_search(
         query=question,
         k=3,
         filter={"document_id": document_id},
     )
+    logger.info("[RAG] 유사 청크 검색 완료: %d건", len(docs))
 
     if not docs:
         return ChatResponse(
