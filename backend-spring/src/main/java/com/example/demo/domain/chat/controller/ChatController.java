@@ -34,4 +34,13 @@ public class ChatController {
     ) {
         return chatService.askQuestion(userId, documentId, request);
     }
+
+    @DeleteMapping
+    @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
+    public void clearHistory(
+            @AuthenticationPrincipal Long userId,
+            @PathVariable Long documentId
+    ) {
+        chatService.clearChatHistory(userId, documentId);
+    }
 }

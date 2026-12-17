@@ -48,4 +48,13 @@ public class DocumentController {
     ) {
         return documentService.getDocumentDetail(userId, documentId);
     }
+
+    @DeleteMapping("/{documentId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteDocument(
+            @AuthenticationPrincipal Long userId,
+            @PathVariable Long documentId
+    ) {
+        documentService.deleteDocument(userId, documentId);
+    }
 }

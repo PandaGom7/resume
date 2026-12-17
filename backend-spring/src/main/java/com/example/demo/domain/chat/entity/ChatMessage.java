@@ -30,14 +30,18 @@ public class ChatMessage {
     @Column(nullable = false, columnDefinition = "TEXT")
     private String content;
 
+    @Column(name = "sources_json", columnDefinition = "TEXT")
+    private String sourcesJson;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
     @Builder
-    public ChatMessage(Document document, ChatRole role, String content) {
+    public ChatMessage(Document document, ChatRole role, String content, String sourcesJson) {
         this.document = document;
         this.role = role;
         this.content = content;
+        this.sourcesJson = sourcesJson;
     }
 
     @PrePersist

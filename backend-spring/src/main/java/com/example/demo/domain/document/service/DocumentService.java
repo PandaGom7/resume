@@ -1,5 +1,6 @@
 package com.example.demo.domain.document.service;
 
+import com.example.demo.domain.chat.repository.ChatMessageRepository;
 import com.example.demo.domain.document.dto.DocumentCreateRequest;
 import com.example.demo.domain.document.dto.DocumentDetailResponse;
 import com.example.demo.domain.document.dto.DocumentSummaryResponse;
@@ -24,6 +25,7 @@ public class DocumentService {
 
     private final DocumentRepository documentRepository;
     private final InterviewQuestionRepository interviewQuestionRepository;
+    private final ChatMessageRepository chatMessageRepository;
     private final UserRepository userRepository;
     private final DocumentAsyncProcessor documentAsyncProcessor;
 
@@ -64,5 +66,15 @@ public class DocumentService {
                 .toList();
 
         return DocumentDetailResponse.of(document, questions);
+    }
+
+    @Transactional
+    public void deleteDocument(Long userId, Long documentId) {
+        Document document = documentRepository.findByIdAndUserId(documentId, userId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "DOCUMENT_NOT_FOUND", "문서를 찾을 수 없거나 접근 권한이 없습니다."));
+
+        chatMessageRepository.deleteAllByDocumentId(documentId);
+        interviewQuestionRepository.deleteAllByDocumentId(documentId);
+        documentRepository.delete(document);
     }
 }

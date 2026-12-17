@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { CheckCircle2, CloudUpload, FileUp, Loader2 } from 'lucide-react'
+import { CheckCircle2, CloudUpload, Loader2 } from 'lucide-react'
 import { api } from '../api/client'
 import type { DocumentSummary } from '../types/api'
 
@@ -75,8 +75,8 @@ export function UploadCard({ onUploaded }: UploadCardProps) {
         }}
         className={`cursor-pointer rounded-xl border-2 border-dashed p-5 text-center transition ${
           dragging
-            ? 'border-indigo-400 bg-indigo-500/10'
-            : 'border-slate-700 bg-slate-900/70 hover:border-indigo-500/60 hover:bg-slate-900'
+            ? 'border-indigo-500 bg-indigo-50 dark:border-indigo-400 dark:bg-indigo-500/10'
+            : 'border-slate-300 bg-slate-50 hover:border-indigo-400 hover:bg-indigo-50/40 dark:border-slate-700 dark:bg-slate-900/70 dark:hover:border-indigo-500/60 dark:hover:bg-slate-900'
         } ${busy ? 'pointer-events-none opacity-80' : ''}`}
       >
         <input
@@ -93,25 +93,27 @@ export function UploadCard({ onUploaded }: UploadCardProps) {
 
         <div className="flex flex-col items-center gap-2">
           {busy ? (
-            <Loader2 className="h-7 w-7 animate-spin text-indigo-400" />
+            <Loader2 className="h-7 w-7 animate-spin text-indigo-600 dark:text-indigo-400" />
           ) : stage === 'done' ? (
-            <CheckCircle2 className="h-7 w-7 text-emerald-400" />
+            <CheckCircle2 className="h-7 w-7 text-emerald-600 dark:text-emerald-400" />
           ) : (
-            <CloudUpload className="h-7 w-7 text-indigo-400" />
+            <CloudUpload className="h-7 w-7 text-indigo-600 dark:text-indigo-400" />
           )}
 
-          <p className="text-sm font-medium text-slate-200">{stageLabel[stage]}</p>
+          <p className="text-sm font-medium text-slate-800 dark:text-slate-200">{stageLabel[stage]}</p>
           {stage === 'idle' && (
-            <p className="flex items-center gap-1 text-xs text-slate-400">
-              <FileUp className="h-3.5 w-3.5" />
-              클릭하거나 파일을 드래그하세요 (S3 Presigned URL 직전송)
+            <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+              클릭하거나 파일을 드래그하세요
+              <span className="mt-0.5 block text-[11px] text-slate-400 dark:text-slate-500">
+                PDF · README.md 지원
+              </span>
             </p>
           )}
         </div>
       </div>
 
       {error && (
-        <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+        <div className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-600 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-300">
           {error}
         </div>
       )}
