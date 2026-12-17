@@ -7,4 +7,5 @@ import java.util.List;
 
 public interface InterviewQuestionRepository extends JpaRepository<InterviewQuestion, Long> {
     List<InterviewQuestion> findAllByDocumentIdOrderByIdAsc(Long documentId);
+    void deleteAllByDocumentId(Long documentId);
 }

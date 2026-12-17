@@ -10,11 +10,11 @@ const STACK_TAGS = [
 
 export function Footer() {
   return (
-    <footer className="border-t border-slate-800/80 bg-slate-950/90 px-6 py-8 text-slate-400">
+    <footer className="border-t border-slate-200 bg-white px-6 py-8 text-slate-500 transition-colors dark:border-slate-800/80 dark:bg-slate-950/90 dark:text-slate-400">
       <div className="mx-auto flex max-w-6xl flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex items-center gap-2 text-sm font-semibold text-slate-200">
-            <FileText className="h-4 w-4 text-indigo-400" />
+          <div className="flex items-center gap-2 text-sm font-semibold text-slate-800 dark:text-slate-200">
+            <FileText className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
             Dev-Doc Q&amp;A
           </div>
           <p className="mt-1 text-xs text-slate-500">
@@ -26,7 +26,7 @@ export function Footer() {
           {STACK_TAGS.map((tag) => (
             <span
               key={tag}
-              className="rounded-md border border-slate-800 bg-slate-900 px-2.5 py-1 text-[11px] text-slate-400"
+              className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400"
             >
               {tag}
             </span>
@@ -34,13 +34,13 @@ export function Footer() {
         </div>
       </div>
 
-      <div className="mx-auto mt-6 flex max-w-6xl items-center justify-between border-t border-slate-900 pt-4 text-[11px] text-slate-500">
+      <div className="mx-auto mt-6 flex max-w-6xl items-center justify-between border-t border-slate-100 pt-4 text-[11px] text-slate-500 dark:border-slate-900">
         <span>© {new Date().getFullYear()} Dev-Doc Q&amp;A. All rights reserved.</span>
         <a
           href="https://github.com/PandaGom7/resume"
           target="_blank"
           rel="noreferrer"
-          className="transition hover:text-slate-300"
+          className="transition hover:text-slate-800 dark:hover:text-slate-300"
         >
           GitHub Repository →
         </a>

@@ -72,6 +72,10 @@ async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T
     throw new Error(message)
   }
 
+  if (res.status === 204) {
+    return undefined as T
+  }
+
   return (await res.json()) as T
 }
 
@@ -125,8 +129,20 @@ export const api = {
     })
   },
 
+  deleteDocument(documentId: number): Promise<void> {
+    return apiRequest<void>(`/api/documents/${documentId}`, {
+      method: 'DELETE',
+    })
+  },
+
   getChatHistory(documentId: number): Promise<ChatMessage[]> {
     return apiRequest<ChatMessage[]>(`/api/documents/${documentId}/chat`)
+  },
+
+  clearChatHistory(documentId: number): Promise<void> {
+    return apiRequest<void>(`/api/documents/${documentId}/chat`, {
+      method: 'DELETE',
+    })
   },
 
   askChat(documentId: number, question: string): Promise<ChatResponse> {
