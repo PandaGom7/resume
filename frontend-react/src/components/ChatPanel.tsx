@@ -32,6 +32,7 @@ export function ChatPanel({
   const [input, setInput] = useState('')
   const [loadingHistory, setLoadingHistory] = useState(false)
   const [sending, setSending] = useState(false)
+  const [pollingReply, setPollingReply] = useState(false)
   const [clearing, setClearing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [openSources, setOpenSources] = useState<Record<number, boolean>>({})
@@ -42,12 +43,19 @@ export function ChatPanel({
   useEffect(() => {
     let active = true
     setLoadingHistory(true)
+    setSending(false)
+    setPollingReply(false)
     setError(null)
     setOpenSources({})
     api
       .getChatHistory(documentId)
       .then((history) => {
-        if (active) setMessages(history)
+        if (!active) return
+        setMessages(history)
+        const last = history[history.length - 1]
+        if (last && last.role === 'USER') {
+          setPollingReply(true)
+        }
       })
       .catch((err) => {
         if (active) setError(err instanceof Error ? err.message : '대화 내역을 불러오지 못했습니다.')
@@ -59,6 +67,41 @@ export function ChatPanel({
       active = false
     }
   }, [documentId])
+
+  // 다른 탭/문서로 이동했다 돌아왔을 때 백그라운드에서 생성 중인 답변 자동 폴링 (최대 3분)
+  useEffect(() => {
+    if (!pollingReply || sending) return
+
+    let cancelled = false
+    let attempts = 0
+    const maxAttempts = 60
+    let timerId: number | undefined
+
+    const poll = async () => {
+      attempts += 1
+      try {
+        const history = await api.getChatHistory(documentId)
+        if (cancelled) return
+        setMessages(history)
+        const last = history[history.length - 1]
+        if (!last || last.role === 'ASSISTANT' || attempts >= maxAttempts) {
+          setPollingReply(false)
+          return
+        }
+      } catch {
+        // 일시적 네트워크 오류는 다음 폴링에서 재시도
+      }
+      if (!cancelled) {
+        timerId = window.setTimeout(poll, 3000)
+      }
+    }
+
+    timerId = window.setTimeout(poll, 3000)
+    return () => {
+      cancelled = true
+      if (timerId) window.clearTimeout(timerId)
+    }
+  }, [documentId, pollingReply, sending])
 
   const sendQuestion = useCallback(
     async (rawQuestion: string) => {
@@ -107,7 +150,7 @@ export function ChatPanel({
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [messages, sending])
+  }, [messages, sending, pollingReply])
 
   const handleSend = async (e: FormEvent) => {
     e.preventDefault()
@@ -143,7 +186,8 @@ export function ChatPanel({
     }
   }
 
-  const disabled = documentStatus !== 'COMPLETED' || sending
+  const isBusy = sending || pollingReply
+  const disabled = documentStatus !== 'COMPLETED' || isBusy
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900/70 dark:shadow-none">
@@ -286,14 +330,16 @@ export function ChatPanel({
           })
         )}
 
-        {sending && (
+        {isBusy && (
           <div className="flex items-center gap-3">
             <div className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300">
               <Bot className="h-4 w-4" />
             </div>
             <div className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-950/80 dark:text-slate-300">
               <Loader2 className="h-4 w-4 animate-spin text-emerald-600 dark:text-emerald-400" />
-              문서 근거를 검색하고 K-엑사원 2.5 답변을 생성 중입니다...
+              {pollingReply && !sending
+                ? '백그라운드에서 생성 중인 답변을 불러오고 있습니다...'
+                : '문서 근거를 검색하고 K-엑사원 2.5 답변을 생성 중입니다...'}
             </div>
           </div>
         )}
