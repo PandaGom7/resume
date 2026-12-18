@@ -1,0 +1,38 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: devdoc-backend-spring
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:devdoc}
+    username: ${POSTGRES_USER:postgres}
+    password: ${POSTGRES_PASSWORD:postgres}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    open-in-view: false
+    hibernate:
+      # Spring 전담 테이블(users, documents, interview_questions, chat_messages)만 관리
+      # LangChain 전담 테이블(langchain_pg_*)은 절대 엔티티 매핑하지 않음
+      ddl-auto: update
+    properties:
+      hibernate:
+        format_sql: true
+
+jwt:
+  secret: ${JWT_SECRET:changeme-use-a-long-random-secret-key-at-least-32-bytes}
+  expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+
+aws:
+  region: ${AWS_REGION:ap-northeast-2}
+  s3:
+    bucket: ${AWS_S3_BUCKET:}
+    access-key-id: ${AWS_ACCESS_KEY_ID:}
+    secret-access-key: ${AWS_SECRET_ACCESS_KEY:}
+    presigned-expiration-minutes: 10
+
+ai-worker:
+  url: ${AI_WORKER_URL:http://ai-worker:8000}
+
+cors:
+  allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000}

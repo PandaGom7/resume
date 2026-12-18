@@ -1,0 +1,28 @@
+# 1. GPU(CUDA) 패키지 차단 및 CPU 전용 PyTorch 지정
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch>=2.9.0
+
+# 2. FastAPI 웹 서버 및 비동기 통신
+fastapi>=0.115.0
+uvicorn[standard]>=0.34.0
+pydantic>=2.10.0
+pydantic-settings>=2.7.0
+python-multipart>=0.0.20
+
+# 3. LG K-엑사원 2.5 API (OpenAI 호환) 및 LangChain 파이프라인
+openai>=1.58.0
+langchain>=0.3.13
+langchain-community>=0.3.13
+langchain-text-splitters>=0.3.0
+langchain-openai>=0.2.14
+langchain-postgres>=0.0.12
+langchain-huggingface>=0.1.2
+
+# 4. 로컬 경량 임베딩 및 문서 파싱 (PDF / Markdown)
+sentence-transformers>=3.3.1
+pypdf>=5.1.0
+
+# 5. PostgreSQL(pgvector) 및 AWS S3 연동
+psycopg[binary]>=3.2.3
+pgvector>=0.3.6
+boto3>=1.35.0
