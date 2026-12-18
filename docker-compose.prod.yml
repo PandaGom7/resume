@@ -1,0 +1,36 @@
+# 운영 Ubuntu EC2 전용 Docker Compose (AWS RDS PostgreSQL 사용, 로컬 postgres 컨테이너 제외)
+# 실행: docker compose -f docker-compose.prod.yml up -d --build
+
+services:
+  ai-worker:
+    build: ./ai-worker
+    container_name: devdoc-ai-worker
+    restart: unless-stopped
+    # 보안: 외부(인터넷)에 8000 포트를 열지 않고 Docker 내부 네트워크(http://ai-worker:8000)로만 통신
+    expose:
+      - "8000"
+    env_file:
+      - .env
+    environment:
+      TOKENIZERS_PARALLELISM: "false"
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+    volumes:
+      - hf_cache:/root/.cache/huggingface
+
+  backend-spring:
+    build: ./backend-spring
+    container_name: devdoc-backend-spring
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    env_file:
+      - .env
+    environment:
+      # AWS 프리티어(t2.micro/t3.micro, 1GB RAM + Swap 4GB) 메모리 안정화용 JVM 힙 제한
+      JAVA_TOOL_OPTIONS: "-Xmx384m -Xms256m"
+    depends_on:
+      - ai-worker
+
+volumes:
+  hf_cache:
