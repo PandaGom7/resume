@@ -35,24 +35,38 @@ Spring Boot와 FastAPI는 동일한 PostgreSQL 인스턴스를 공유하되, **�
   - `users`: `id`, `email`, `password`, `nickname`, `created_at`
   - `documents`: `id`, `user_id`, `file_name`, `s3_key`, `file_type`, `status` (`PENDING`, `PROCESSING`, `COMPLETED`, `FAILED`), `created_at`
   - `interview_questions`: `id`, `document_id`, `question_text`, `intent_summary`, `created_at`
-  - `chat_messages`: `id`, `document_id`, `role` (`USER`, `ASSISTANT`), `content`, `created_at`
+  - `chat_messages`: `id`, `document_id`, `role` (`USER`, `ASSISTANT`), `content`, `sources_json`, `created_at`
 - **FastAPI (`langchain-postgres` 전담 테이블):**
   - `langchain_pg_collection`, `langchain_pg_embedding` (메타데이터 `document_id` 필터링 필수)
   - *주의:* Spring Boot의 `ddl-auto` 설정이 LangChain 테이블을 변경하거나 삭제하지 않도록 절대 엔티티로 매핑하지 않는다.
 
 ## 6. 디렉터리 구조
 ```text
-devdoc-qa/
-├── backend-spring/       # Java 21 + Spring Boot (Gradle)
-│   └── Dockerfile
-├── ai-worker/            # Python 3.14 + FastAPI + LangChain
+demo/
+├── .github/workflows/
+│   └── deploy.yml            # GitHub Actions (Frontend S3 + Backend EC2 배포)
+├── backend-spring/           # Java 21 + Spring Boot 3.4.5 (Gradle 8.14)
+│   ├── Dockerfile            # Multi-stage build (Temurin 21 JDK -> JRE)
+│   └── src/main/java/com/example/demo/
+│       ├── global/           # Security(JWT/CORS), S3Config, RestClient, Async, Exception
+│       └── domain/           # user, document, chat
+├── ai-worker/                # Python 3.14 + FastAPI + LangChain (CPU-only PyTorch)
 │   ├── Dockerfile
 │   ├── requirements.txt
+│   ├── config.py
+│   ├── schemas.py
+│   ├── rag_service.py        # 구조 기반 청킹(MD Header/PDF Separator), pgvector, K-EXAONE 2.5
 │   └── main.py
-├── frontend-react/       # React + Vite + Tailwind CSS
+├── frontend-react/           # React 19 + Vite 6 + TypeScript + Tailwind CSS v4 (다크/라이트 모드)
+│   └── src/
+│       ├── api/client.ts
+│       ├── components/       # layout(Header/Footer), UploadCard, QuestionPanel, ChatPanel, MarkdownMessage
+│       └── pages/            # HomePage, AuthPage, WorkspacePage
 ├── init-db/
-│   └── 01-init.sql       # CREATE EXTENSION IF NOT EXISTS vector;
-├── docker-compose.yml    # 멀티 컨테이너 오케스트레이션
-├── .env.example          # 필수 환경변수 템플릿
-├── .gitignore            # 보안 키 및 모델 캐시 제외
-└── agent.md              # 본 프로젝트 기준서
+│   └── 01-init.sql           # CREATE EXTENSION IF NOT EXISTS vector;
+├── docker-compose.yml        # 로컬 개발용 (postgres + ai-worker + backend-spring)
+├── docker-compose.prod.yml   # 운영 AWS EC2용 (RDS 연동, ai-worker 내부 격리, JVM 메모리 제한)
+├── .env.example              # 필수 환경변수 템플릿
+├── .gitignore                # 보안 키, 빌드 산출물, .vscode 및 모델 캐시 제외
+└── AGENTS.md                 # 본 프로젝트 기준서
+```
