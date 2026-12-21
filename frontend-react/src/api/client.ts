@@ -7,7 +7,7 @@ import type {
   PresignedUrlResponse,
 } from '../types/api'
 
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080').replace(/\/$/, '')
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080').replace(/\/$/, '')
 
 const TOKEN_KEY = 'devdoc_access_token'
 const USER_KEY = 'devdoc_user'
