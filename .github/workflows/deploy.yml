@@ -44,6 +44,24 @@ jobs:
     name: Deploy Backend & AI Worker to Ubuntu EC2
     runs-on: ubuntu-latest
     steps:
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Open SSH Port 22 for GitHub Runner IP
+        id: open-ssh
+        run: |
+          RUNNER_IP=$(curl -s https://checkip.amazonaws.com)
+          echo "ip=${RUNNER_IP}" >> "$GITHUB_OUTPUT"
+          aws ec2 authorize-security-group-ingress \
+            --group-id ${{ secrets.EC2_SECURITY_GROUP_ID }} \
+            --protocol tcp \
+            --port 22 \
+            --cidr "${RUNNER_IP}/32"
+
       - name: Deploy via SSH to Ubuntu EC2
         uses: appleboy/ssh-action@v1.2.0
         with:
@@ -56,3 +74,12 @@ jobs:
             git pull origin main
             docker compose -f docker-compose.prod.yml up -d --build
             docker image prune -f
+
+      - name: Revoke SSH Port 22 for GitHub Runner IP
+        if: always() && steps.open-ssh.outputs.ip != ''
+        run: |
+          aws ec2 revoke-security-group-ingress \
+            --group-id ${{ secrets.EC2_SECURITY_GROUP_ID }} \
+            --protocol tcp \
+            --port 22 \
+            --cidr "${{ steps.open-ssh.outputs.ip }}/32" || true
