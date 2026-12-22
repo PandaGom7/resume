@@ -15,7 +15,7 @@ public class RestClientConfig {
     public RestClient aiWorkerRestClient(@Value("${ai-worker.url}") String aiWorkerUrl) {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(10));
-        factory.setReadTimeout(Duration.ofSeconds(300));
+        factory.setReadTimeout(Duration.ofSeconds(600));
 
         return RestClient.builder()
                 .baseUrl(aiWorkerUrl)
