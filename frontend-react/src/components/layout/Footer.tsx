@@ -4,7 +4,7 @@ const STACK_TAGS = [
   'Java 21 · Spring Boot 3.4',
   'Python 3.14 · FastAPI',
   'PostgreSQL · pgvector',
-  'K-EXAONE 2.5',
+  'Gemini 3.5 Flash-Lite',
   'AWS S3 · EC2 · RDS',
 ]
 

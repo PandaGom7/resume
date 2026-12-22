@@ -2,9 +2,11 @@ import io
 import json
 import logging
 import re
+import time
 from functools import lru_cache
 
 import boto3
+from openai import RateLimitError
 from langchain_core.documents import Document
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_huggingface import HuggingFaceEmbeddings
@@ -58,6 +60,38 @@ def get_llm() -> ChatOpenAI:
         timeout=300,
         max_retries=0,
     )
+
+
+def invoke_llm_with_retry(messages: list, max_attempts: int = 4):
+    """429 (service is busy / RateLimitError) 발생 시에만 지수 백오프(5s -> 10s -> 15s)로 재시도합니다."""
+    llm = get_llm()
+    for attempt in range(1, max_attempts + 1):
+        try:
+            return llm.invoke(messages)
+        except RateLimitError as e:
+            if attempt >= max_attempts:
+                logger.error("[LLM] 429 재시도 한도 초과 (%d회): %s", max_attempts, e)
+                raise
+            wait_sec = attempt * 5
+            logger.warning(
+                "[LLM] 429 혼잡 응답 수신 -> %d초 후 재시도 (%d/%d)",
+                wait_sec,
+                attempt,
+                max_attempts - 1,
+            )
+            time.sleep(wait_sec)
+        except Exception as e:
+            if "429" in str(e) and attempt < max_attempts:
+                wait_sec = attempt * 5
+                logger.warning(
+                    "[LLM] 429 응답 감지 -> %d초 후 재시도 (%d/%d)",
+                    wait_sec,
+                    attempt,
+                    max_attempts - 1,
+                )
+                time.sleep(wait_sec)
+                continue
+            raise
 
 
 def download_from_s3(s3_key: str) -> bytes:
@@ -186,7 +220,6 @@ def chunk_and_index(document_id: int, text: str, file_type: str = "PDF") -> int:
 
 def generate_interview_questions(text: str) -> list[InterviewQuestionItem]:
     """문서 내용을 바탕으로 채용 담당자 관점의 꼬리 질문 5개를 생성합니다."""
-    llm = get_llm()
     # 토큰 초과 방지를 위해 앞부분 핵심 텍스트 기준으로 요약 전달
     excerpt = text[:6000]
 
@@ -205,7 +238,9 @@ def generate_interview_questions(text: str) -> list[InterviewQuestionItem]:
     user_prompt = f"다음 문서를 기반으로 면접 예상 질문 5개를 생성해 주세요:\n\n{excerpt}"
 
     logger.info("[LLM] K-엑사원 2.5 면접 예상 질문 5개 생성 요청 시작")
-    response = llm.invoke([SystemMessage(content=system_prompt), HumanMessage(content=user_prompt)])
+    response = invoke_llm_with_retry(
+        [SystemMessage(content=system_prompt), HumanMessage(content=user_prompt)]
+    )
     logger.info("[LLM] K-엑사원 2.5 면접 예상 질문 응답 수신 완료")
     raw_content = str(response.content).strip()
 
@@ -244,7 +279,6 @@ def answer_question_rag(document_id: int, question: str) -> ChatResponse:
     sources = [doc.page_content for doc in docs]
     context = "\n\n---\n\n".join(sources)
 
-    llm = get_llm()
     system_prompt = (
         "[역할]\n"
         "너는 IT/AI 직무 지원자의 면접 답변 코치다.\n"
@@ -264,7 +298,11 @@ def answer_question_rag(document_id: int, question: str) -> ChatResponse:
     )
     user_prompt = f"[참고 문서]\n{context}\n\n[면접관 질문]\n{question}"
 
-    response = llm.invoke([SystemMessage(content=system_prompt), HumanMessage(content=user_prompt)])
+    logger.info("[LLM] K-엑사원 2.5 RAG 답변 생성 요청 시작: document_id=%d", document_id)
+    response = invoke_llm_with_retry(
+        [SystemMessage(content=system_prompt), HumanMessage(content=user_prompt)]
+    )
+    logger.info("[LLM] K-엑사원 2.5 RAG 답변 수신 완료: document_id=%d", document_id)
     return ChatResponse(
         document_id=document_id,
         answer=str(response.content).strip(),

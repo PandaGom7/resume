@@ -1,5 +1,8 @@
 from contextlib import asynccontextmanager
+import logging
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+
+logger = logging.getLogger("ai-worker")
 
 from rag_service import (
     answer_question_rag,
@@ -58,6 +61,7 @@ def process_document(request: ProcessDocumentRequest):
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
+        logger.exception("[API] /api/v1/documents/process 처리 실패")
         raise HTTPException(status_code=500, detail=f"문서 처리 중 오류가 발생했습니다: {e}")
 
 
@@ -92,6 +96,7 @@ async def process_document_upload(
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
+        logger.exception("[API] /api/v1/documents/process 처리 실패")
         raise HTTPException(status_code=500, detail=f"문서 처리 중 오류가 발생했습니다: {e}")
 
 
@@ -103,4 +108,5 @@ def chat_with_document(request: ChatRequest):
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
+        logger.exception("[API] /api/v1/chat 처리 실패: document_id=%d", request.document_id)
         raise HTTPException(status_code=500, detail=f"RAG 질의응답 중 오류가 발생했습니다: {e}")

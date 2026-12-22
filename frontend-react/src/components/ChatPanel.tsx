@@ -339,7 +339,7 @@ export function ChatPanel({
               <Loader2 className="h-4 w-4 animate-spin text-emerald-600 dark:text-emerald-400" />
               {pollingReply && !sending
                 ? '백그라운드에서 생성 중인 답변을 불러오고 있습니다...'
-                : '문서 근거를 검색하고 K-엑사원 2.5 답변을 생성 중입니다...'}
+                : '문서 근거를 검색하고 Gemini 3.5 Flash-Lite 답변을 생성 중입니다...'}
             </div>
           </div>
         )}
