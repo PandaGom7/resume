@@ -19,7 +19,7 @@ export function QuestionPanel({ document, onAskQuestion }: QuestionPanelProps) {
           </h2>
         </div>
         <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-400">
-          K-EXAONE 2.5
+          Gemini 3.5 Flash-Lite
         </span>
       </div>
 

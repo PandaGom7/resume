@@ -43,7 +43,7 @@ export function MarkdownMessage({ content }: MarkdownMessageProps) {
   return (
     <div className="space-y-2.5 text-sm leading-relaxed text-slate-800 dark:text-slate-100">
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={[[remarkGfm, { singleTilde: false }]]}
         components={{
           h1: ({ children }) => (
             <h3 className="mt-3 mb-1.5 text-base font-bold text-slate-900 first:mt-0 dark:text-white">

@@ -74,8 +74,8 @@ const FLOW_STEPS = [
     step: '03',
     label: 'pgvector 적재 & 질문 5개 생성',
     detail:
-      'PostgreSQL pgvector에 document_id 메타데이터와 함께 벡터를 저장하고, K-EXAONE 2.5 API로 예상 질문 5개를 생성해 DB에 반영합니다.',
-    tags: ['PostgreSQL pgvector', 'K-EXAONE 2.5'],
+      'PostgreSQL pgvector에 document_id 메타데이터와 함께 벡터를 저장하고, Gemini 3.5 Flash-Lite API로 예상 질문 5개를 생성해 DB에 반영합니다.',
+    tags: ['PostgreSQL pgvector', 'Gemini 3.5 Flash-Lite'],
   },
   {
     step: '04',
